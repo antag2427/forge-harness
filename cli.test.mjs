@@ -33,6 +33,12 @@ test('offline search returns matching lines and handles missing terms', () => {
   assert.deepEqual(JSON.parse(invoke('--search', 'absent', sample).stdout), [])
 })
 
+test('offline read starts at the requested line and rejects out-of-range input', () => {
+  const lines = JSON.parse(invoke('--read', '4', sample).stdout)
+  assert.deepEqual(lines[0], [4, 'Owner: Priya'])
+  assert.match(invoke('--read', '0', sample).stderr, /Invalid starting line/)
+})
+
 test('quiet mode hides traces and preserves the answer', () => {
   const normal = invoke('--demo')
   const quiet = invoke('--quiet', '--limit', '3', '--demo')

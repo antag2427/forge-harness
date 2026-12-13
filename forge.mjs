@@ -33,6 +33,7 @@ async function main(args) {
     console.log('Options: --quiet --limit N --json --stats')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
+    console.log('Offline: --read START_LINE note.md')
     return
   }
   if (model === '--list') {
@@ -44,6 +45,12 @@ async function main(args) {
   if (model === '--search') {
     const hits = noteTools(loadNotes(paths)).search({ query: task })
     console.log(JSON.stringify(hits))
+    return
+  }
+  if (model === '--read') {
+    if (paths.length !== 1) throw Error('--read requires a starting line and one note')
+    const lines = noteTools(loadNotes(paths)).read({ id: 0, start: Number(task) })
+    console.log(JSON.stringify(lines))
     return
   }
   const offline = model === '--demo'
