@@ -1,0 +1,39 @@
+# Forge Harness
+
+A small, dependency-free Node.js agent that answers questions about selected text files. Watch each decision as the model searches notes, reads matching lines and returns a cited answer.
+
+## Try it
+
+Use Node.js 20 or newer. No package installation is required.
+
+```sh
+git clone https://github.com/antag2427/forge-harness.git
+cd forge-harness
+node forge.mjs --demo
+node --test
+```
+
+The offline demo uses a scripted policy to find the Atlas release blocker, read its context and report the owner. It exercises the same runtime and tools as the model.
+
+## Run a local model
+
+Start Ollama, run `ollama list`, and substitute an installed local model name for MODEL. Choose an instruction model that follows JSON prompts.
+
+```sh
+node forge.mjs MODEL "Search for Blocker, read the surrounding note, then report the blocker and its owner." example.md
+```
+
+Pass additional paths after the question to compare documents. IDs start at 0 in command-line order. Lines start at 1. The answer goes to stdout. Capture the JSON events separately with `2> trace.log`. Traces include excerpts, so keep them private.
+
+## How it works
+
+1. `forge.mjs` snapshots up to 12 explicitly selected UTF-8 .md or .txt files, each at most 64 KiB.
+2. `ollama.mjs` sends the task and observations to the loopback Ollama chat endpoint. Each request times out after 120 seconds.
+3. `agent.mjs` dispatches one action at a time. Failed actions become observations so the model can correct its next step. The eighth decision must finish or the run fails.
+4. `tools.mjs` exposes list, literal case-insensitive search and read. Search returns up to 10 hits with 180-character previews. Read returns up to 12 lines with 300 characters per line.
+
+The model cannot choose new file paths, execute shell commands or write files through these tools. Use trusted local models and review references before relying on an answer. Long lines, limited context and incorrect model decisions can lead to incomplete results.
+
+## Extend it
+
+Import `run(task, decide, tools, options)` from `agent.mjs`. A decision function receives the task, turn number and a copy of the event history. Return a tool name with its arguments or `{ tool: "finish", answer: "..." }`. Register new functions in the tools object and describe them in the model prompt. The optional `log` callback receives each tool event and `limit` sets the turn budget.
