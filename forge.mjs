@@ -15,9 +15,11 @@ function demo({ history }) {
 async function main(args) {
   let limit = 8
   let quiet = false
-  while (['--limit', '--quiet'].includes(args[0])) {
-    if (args.shift() === '--quiet') {
-      quiet = true
+  const flags = new Set()
+  while (['--limit', '--quiet', '--json'].includes(args[0])) {
+    const option = args.shift()
+    if (option !== '--limit') {
+      flags.add(option)
       continue
     }
     const value = args.shift()
@@ -25,9 +27,11 @@ async function main(args) {
       throw Error('--limit requires a positive integer')
     limit = Number(value)
   }
+  quiet = flags.has('--quiet')
   let [model, task, ...paths] = args
   if (!model || model === '--help') {
-    console.log('node forge.mjs [--quiet] [--limit N] --demo\nnode forge.mjs [--quiet] [--limit N] MODEL "task" note.md [more.txt ...]')
+    console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
+    console.log('Options: --quiet --limit N --json')
     return
   }
   const offline = model === '--demo'
@@ -41,7 +45,8 @@ async function main(args) {
     limit,
     log: quiet ? undefined : event => console.error(JSON.stringify(event))
   })
-  console.log(result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, ''))
+  const answer = result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '')
+  console.log(flags.has('--json') ? JSON.stringify({ answer }) : answer)
 }
 
 main(process.argv.slice(2)).catch(error => {

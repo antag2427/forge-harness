@@ -6,6 +6,11 @@ import { fileURLToPath } from 'node:url'
 const cli = fileURLToPath(new URL('./forge.mjs', import.meta.url))
 const invoke = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
 
+test('JSON output preserves the multiline answer without trace data', () => {
+  const output = invoke('--json', '--quiet', '--demo')
+  assert.deepEqual(JSON.parse(output.stdout), { answer: invoke('--demo').stdout.trim() })
+})
+
 test('quiet mode hides traces and preserves the answer', () => {
   const normal = invoke('--demo')
   const quiet = invoke('--quiet', '--limit', '3', '--demo')
