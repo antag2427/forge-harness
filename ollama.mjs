@@ -13,7 +13,17 @@ export function ollama(model, request = fetch) {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(120000),
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model, stream: false, format: 'json', options: { temperature: 0, num_predict: 1024 },
+        model, stream: false, format: {
+          type: 'object',
+          required: ['tool'],
+          properties: {
+            tool: { type: 'string', enum: ['list', 'search', 'read', 'finish'] },
+            query: { type: 'string' }, id: { type: 'integer' },
+            start: { type: 'integer' }, answer: { type: 'string' }
+          },
+          additionalProperties: false
+        },
+        options: { temperature: 0, num_predict: 256 },
         messages: [
           { role: 'system', content: rules },
           { role: 'user', content: JSON.stringify(state) }
