@@ -5,7 +5,7 @@ Return ONE JSON object for the next action. Allowed forms:
 {"tool":"read","id":0,"start":1}
 {"tool":"finish","answer":"answer with note ID and line references"}
 IDs start at 0. Read returns pairs of line number and text, up to 12 lines at once.
-Search returns the first 10 matches. If evidence is missing, say so. Finish within 8 turns.`
+Search returns the first 10 matches. If evidence is missing, say so. Finish by turn "limit".`
 
 export function ollama(model, request = fetch) {
   return async state => {

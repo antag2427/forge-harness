@@ -29,7 +29,7 @@ Pass additional paths after the question to compare documents. IDs start at 0 in
 
 1. `forge.mjs` snapshots up to 12 explicitly selected UTF-8 .md or .txt files, each at most 64 KiB.
 2. `ollama.mjs` sends the task and observations to the loopback Ollama chat endpoint. Each request times out after 120 seconds.
-3. `agent.mjs` dispatches one action at a time. Failed actions become observations so the model can correct its next step. The eighth decision must finish or the run fails.
+3. `agent.mjs` dispatches one action at a time. Failed actions become observations so the model can correct its next step. The default budget is eight turns including the final answer. Set it before the model name or demo flag, for example `node forge.mjs --limit 3 --demo`.
 4. `tools.mjs` exposes list, literal case-insensitive search and read. Search returns up to 10 hits with 180-character previews. Read returns up to 12 lines with 300 characters per line.
 
 The model cannot choose new file paths, execute shell commands or write files through these tools. Use trusted local models and review references before relying on an answer. Long lines, limited context and incorrect model decisions can lead to incomplete results.

@@ -3,7 +3,7 @@ export async function run(task, decide, tools, { limit = 8, log = () => {} } = {
   if (!task?.trim()) throw Error('Provide a task')
   const history = []
   for (let turn = 1; turn <= limit; turn++) {
-    const action = await decide({ task, history: structuredClone(history), turn })
+    const action = await decide({ task, history: structuredClone(history), turn, limit })
     if (action?.tool === 'finish' && typeof action.answer === 'string' && action.answer.trim()) {
       return { answer: action.answer, history }
     }

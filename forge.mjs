@@ -12,9 +12,18 @@ function demo({ history }) {
   return { tool: 'finish', answer: lines.map(([n, text]) => '[' + n + '] ' + text).join('\n') }
 }
 
-async function main([model, task, ...paths]) {
+async function main(args) {
+  let limit = 8
+  while (args[0] === '--limit') {
+    args.shift()
+    const value = args.shift()
+    if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))
+      throw Error('--limit requires a positive integer')
+    limit = Number(value)
+  }
+  let [model, task, ...paths] = args
   if (!model || model === '--help') {
-    console.log('node forge.mjs --demo\nnode forge.mjs MODEL "task" note.md [more.txt ...]')
+    console.log('node forge.mjs [--limit N] --demo\nnode forge.mjs [--limit N] MODEL "task" note.md [more.txt ...]')
     return
   }
   const offline = model === '--demo'
@@ -25,6 +34,7 @@ async function main([model, task, ...paths]) {
   }
   const tools = noteTools(loadNotes(paths))
   const result = await run(task, offline ? demo : ollama(model), tools, {
+    limit,
     log: event => console.error(JSON.stringify(event))
   })
   console.log(result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, ''))
