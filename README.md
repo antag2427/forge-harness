@@ -40,6 +40,8 @@ The model cannot choose new file paths, execute shell commands or write files th
 
 Use `node forge.mjs --json --quiet --demo` to emit a single JSON object with an `answer` field.
 
+Add `--stats` to report turns, tool errors and elapsed milliseconds on stderr or inside the JSON answer.
+
 ## Extend it
 
 Import `run(task, decide, tools, options)` from `agent.mjs`. A decision function receives the task, turn number and a copy of the event history. Return a tool name with its arguments or `{ tool: "finish", answer: "..." }`. Register new functions in the tools object and describe them in the model prompt. The optional `log` callback receives each tool event and `limit` sets the turn budget.

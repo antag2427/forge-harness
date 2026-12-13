@@ -11,6 +11,13 @@ test('JSON output preserves the multiline answer without trace data', () => {
   assert.deepEqual(JSON.parse(output.stdout), { answer: invoke('--demo').stdout.trim() })
 })
 
+test('stats include the final decision and elapsed time', () => {
+  const { stats } = JSON.parse(invoke('--json', '--stats', '--demo').stdout)
+  assert.equal(stats.turns, 3)
+  assert.equal(stats.errors, 0)
+  assert.ok(stats.elapsedMs >= 0)
+})
+
 test('quiet mode hides traces and preserves the answer', () => {
   const normal = invoke('--demo')
   const quiet = invoke('--quiet', '--limit', '3', '--demo')

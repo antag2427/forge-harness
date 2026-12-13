@@ -14,9 +14,8 @@ function demo({ history }) {
 
 async function main(args) {
   let limit = 8
-  let quiet = false
   const flags = new Set()
-  while (['--limit', '--quiet', '--json'].includes(args[0])) {
+  while (['--limit', '--quiet', '--json', '--stats'].includes(args[0])) {
     const option = args.shift()
     if (option !== '--limit') {
       flags.add(option)
@@ -27,11 +26,11 @@ async function main(args) {
       throw Error('--limit requires a positive integer')
     limit = Number(value)
   }
-  quiet = flags.has('--quiet')
+  const quiet = flags.has('--quiet')
   let [model, task, ...paths] = args
   if (!model || model === '--help') {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
-    console.log('Options: --quiet --limit N --json')
+    console.log('Options: --quiet --limit N --json --stats')
     return
   }
   const offline = model === '--demo'
@@ -41,12 +40,22 @@ async function main(args) {
     task = 'Report the release blocker, owner and next step.'
   }
   const tools = noteTools(loadNotes(paths))
+  const started = performance.now()
   const result = await run(task, offline ? demo : ollama(model), tools, {
     limit,
     log: quiet ? undefined : event => console.error(JSON.stringify(event))
   })
   const answer = result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '')
-  console.log(flags.has('--json') ? JSON.stringify({ answer }) : answer)
+  const output = { answer }
+  if (flags.has('--stats')) {
+    output.stats = {
+      turns: result.history.length + 1,
+      errors: result.history.filter(event => event.result?.error).length,
+      elapsedMs: Math.round(performance.now() - started)
+    }
+    if (!flags.has('--json')) console.error(JSON.stringify(output.stats))
+  }
+  console.log(flags.has('--json') ? JSON.stringify(output) : answer)
 }
 
 main(process.argv.slice(2)).catch(error => {
