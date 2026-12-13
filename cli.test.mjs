@@ -27,6 +27,12 @@ test('offline list preserves input order and assigns IDs', () => {
   assert.ok(rows[0].lines >= 5)
 })
 
+test('offline search returns matching lines and handles missing terms', () => {
+  const hits = JSON.parse(invoke('--search', 'BLOCKER', sample).stdout)
+  assert.equal(hits[0].line, 3)
+  assert.deepEqual(JSON.parse(invoke('--search', 'absent', sample).stdout), [])
+})
+
 test('quiet mode hides traces and preserves the answer', () => {
   const normal = invoke('--demo')
   const quiet = invoke('--quiet', '--limit', '3', '--demo')

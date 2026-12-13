@@ -32,12 +32,18 @@ async function main(args) {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
     console.log('Options: --quiet --limit N --json --stats')
     console.log('Offline: --list note.md [more.txt ...]')
+    console.log('Offline: --search "text" note.md [more.txt ...]')
     return
   }
   if (model === '--list') {
     const files = args.slice(1)
     const rows = noteTools(loadNotes(files)).list().map(row => ({ ...row, path: files[row.id] }))
     console.log(JSON.stringify(rows))
+    return
+  }
+  if (model === '--search') {
+    const hits = noteTools(loadNotes(paths)).search({ query: task })
+    console.log(JSON.stringify(hits))
     return
   }
   const offline = model === '--demo'
