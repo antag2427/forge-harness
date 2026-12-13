@@ -18,6 +18,15 @@ test('stats include the final decision and elapsed time', () => {
   assert.ok(stats.elapsedMs >= 0)
 })
 
+const sample = fileURLToPath(new URL('./example.md', import.meta.url))
+
+test('offline list preserves input order and assigns IDs', () => {
+  const rows = JSON.parse(invoke('--list', sample, sample).stdout)
+  assert.deepEqual(rows.map(row => row.id), [0, 1])
+  assert.equal(rows[0].path, sample)
+  assert.ok(rows[0].lines >= 5)
+})
+
 test('quiet mode hides traces and preserves the answer', () => {
   const normal = invoke('--demo')
   const quiet = invoke('--quiet', '--limit', '3', '--demo')
