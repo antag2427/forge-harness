@@ -14,8 +14,12 @@ function demo({ history }) {
 
 async function main(args) {
   let limit = 8
-  while (args[0] === '--limit') {
-    args.shift()
+  let quiet = false
+  while (['--limit', '--quiet'].includes(args[0])) {
+    if (args.shift() === '--quiet') {
+      quiet = true
+      continue
+    }
     const value = args.shift()
     if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))
       throw Error('--limit requires a positive integer')
@@ -23,19 +27,19 @@ async function main(args) {
   }
   let [model, task, ...paths] = args
   if (!model || model === '--help') {
-    console.log('node forge.mjs [--limit N] --demo\nnode forge.mjs [--limit N] MODEL "task" note.md [more.txt ...]')
+    console.log('node forge.mjs [--quiet] [--limit N] --demo\nnode forge.mjs [--quiet] [--limit N] MODEL "task" note.md [more.txt ...]')
     return
   }
   const offline = model === '--demo'
   if (offline) {
-    console.error('Offline demo • scripted decisions')
+    if (!quiet) console.error('Offline demo • scripted decisions')
     paths = [fileURLToPath(new URL('./example.md', import.meta.url))]
     task = 'Report the release blocker, owner and next step.'
   }
   const tools = noteTools(loadNotes(paths))
   const result = await run(task, offline ? demo : ollama(model), tools, {
     limit,
-    log: event => console.error(JSON.stringify(event))
+    log: quiet ? undefined : event => console.error(JSON.stringify(event))
   })
   console.log(result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, ''))
 }

@@ -17,6 +17,8 @@ The offline demo uses a scripted policy to find the Atlas release blocker, read 
 
 ## Run a local model
 
+Use `--quiet` before the model name or `--demo` to hide tool traces and the demo banner. Errors still appear on stderr. Try `node forge.mjs --quiet --limit 3 --demo`.
+
 Start Ollama, run `ollama list`, and substitute an installed local model name for MODEL. Choose an instruction model that follows JSON prompts.
 
 ```sh

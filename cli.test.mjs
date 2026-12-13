@@ -6,6 +6,22 @@ import { fileURLToPath } from 'node:url'
 const cli = fileURLToPath(new URL('./forge.mjs', import.meta.url))
 const invoke = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
 
+test('quiet mode hides traces and preserves the answer', () => {
+  const normal = invoke('--demo')
+  const quiet = invoke('--quiet', '--limit', '3', '--demo')
+  assert.match(normal.stderr, /search/)
+  assert.equal(quiet.status, 0)
+  assert.equal(quiet.stderr, '')
+  assert.equal(quiet.stdout, normal.stdout)
+  assert.match(quiet.stdout, /Priya/)
+})
+
+test('quiet mode still reports failures', () => {
+  const result = invoke('--limit', '1', '--quiet', '--demo')
+  assert.equal(result.status, 1)
+  assert.equal(result.stderr.trim(), 'Turn limit reached without a final answer')
+})
+
 test('turn budget includes the final answer', () => {
   const short = invoke('--limit', '2', '--demo')
   assert.equal(short.status, 1)
