@@ -97,3 +97,21 @@ test('map links notes with shared keywords', () => {
   assert.equal(map.links.length, 1)
   assert.ok(map.links[0].words.length > 0)
 })
+
+import { mkdtempSync, unlinkSync, rmdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+test('sessions replay individual turns and never overwrite', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'forge-'))
+  const file = join(dir, 'session.json')
+  try {
+    assert.equal(invoke('--record', file, '--demo').status, 0)
+    assert.equal(invoke('--record', file, '--demo').status, 1)
+    assert.equal(JSON.parse(invoke('--replay', file, '2').stdout)[0].action.tool, 'read')
+    assert.match(JSON.parse(invoke('--replay', file).stdout)[2].answer, /Priya/)
+  } finally {
+    unlinkSync(file)
+    rmdirSync(dir)
+  }
+})

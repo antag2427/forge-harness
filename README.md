@@ -59,3 +59,7 @@ Run `node forge.mjs --score --demo`. Each tool turn costs 5 points and each fail
 ## Brain Map
 
 Run `node forge.mjs --map example.md README.md` offline. Links show up to five shared words per pair, longest first, ignoring short words. Add `--json` before `--map` for nodes and links.
+
+## Time Machine
+
+Run `node forge.mjs --record session.json --demo` with a new filename. Keep recordings private and outside Git because they contain note excerpts. Use `node forge.mjs --replay session.json` for all steps or append `2` for just turn two. Replay only displays data.

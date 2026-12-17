@@ -1,4 +1,5 @@
 import { brainMap } from './map.mjs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { run } from './agent.mjs'
 import { noteTools, loadNotes } from './tools.mjs'
 import { ollama } from './ollama.mjs'
@@ -14,10 +15,16 @@ function demo({ history }) {
 }
 
 async function main(args) {
+  let record
   let limit = 8
   const flags = new Set()
-  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score'].includes(args[0])) {
+  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record'].includes(args[0])) {
     const option = args.shift()
+    if (option === '--record') {
+      record = args.shift()
+      if (!record || record.startsWith('-')) throw Error('--record requires a new file path')
+      continue
+    }
     if (option !== '--limit') {
       flags.add(option === '-q' ? '--quiet' : option)
       continue
@@ -33,9 +40,23 @@ async function main(args) {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
     console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats --score')
     console.log('Offline: --map note.md more.txt')
+    console.log('Sessions: --record FILE before MODEL or --demo, --replay FILE [TURN]')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
+    return
+  }
+  if (model === '--replay') {
+    if (!task || paths.length > 1) throw Error('Usage: --replay FILE [TURN]')
+    const { history, answer } = JSON.parse(readFileSync(task, 'utf8'))
+    if (!Array.isArray(history) || typeof answer !== 'string') throw Error('Invalid session')
+    const steps = [...history, { turn: history.length + 1, answer }]
+    const turn = Number(paths[0])
+    if (paths.length && (!Number.isInteger(turn) || turn < 1 || turn > steps.length))
+      throw Error('Invalid replay turn')
+    const selected = paths.length ? [steps[turn - 1]] : steps
+    console.log(JSON.stringify(selected, null, flags.has('--json') ? 0 : 2)
+      .replace(/[\x7f-\x9f]/g, ''))
     return
   }
   if (model === '--map') {
@@ -80,6 +101,8 @@ async function main(args) {
     log: quiet ? undefined : event => console.error(JSON.stringify(event))
   })
   const answer = result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '')
+  if (record) writeFileSync(record, JSON.stringify({ history: result.history, answer }),
+    { flag: 'wx', mode: 0o600 })
   const output = { answer }
   if (flags.has('--score')) {
     const calls = result.history.length
