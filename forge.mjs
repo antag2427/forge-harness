@@ -28,7 +28,7 @@ async function main(args) {
   }
   const quiet = flags.has('--quiet')
   let [model, task, ...paths] = args
-  if (!model || model === '--help') {
+  if (!model || model === '--help' || model === '-h') {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
     console.log('Options: --quiet --limit N --json --stats')
     console.log('Offline: --list note.md [more.txt ...]')

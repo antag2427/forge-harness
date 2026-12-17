@@ -67,3 +67,7 @@ test('rejects invalid turn limits before running', () => {
     assert.match(invoke('--limit', value, '--demo').stderr, /positive integer/)
   }
 })
+
+test('Support -h for CLI help', () => {
+  assert.equal(invoke('-h').stdout, invoke('--help').stdout)
+})
