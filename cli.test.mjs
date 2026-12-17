@@ -71,3 +71,7 @@ test('rejects invalid turn limits before running', () => {
 test('Support -h for CLI help', () => {
   assert.equal(invoke('-h').stdout, invoke('--help').stdout)
 })
+
+test('Add a short quiet flag', () => {
+  assert.equal(invoke('-q', '--demo').stderr, '')
+})

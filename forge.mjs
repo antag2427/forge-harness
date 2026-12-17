@@ -15,10 +15,10 @@ function demo({ history }) {
 async function main(args) {
   let limit = 8
   const flags = new Set()
-  while (['--limit', '--quiet', '--json', '--stats'].includes(args[0])) {
+  while (['--limit', '-q', '--quiet', '--json', '--stats'].includes(args[0])) {
     const option = args.shift()
     if (option !== '--limit') {
-      flags.add(option)
+      flags.add(option === '-q' ? '--quiet' : option)
       continue
     }
     const value = args.shift()
@@ -30,7 +30,7 @@ async function main(args) {
   let [model, task, ...paths] = args
   if (!model || model === '--help' || model === '-h') {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
-    console.log('Options: --quiet --limit N --json --stats')
+    console.log('Options: -h/--help -q/--quiet --limit N --json --stats')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
