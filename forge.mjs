@@ -1,3 +1,4 @@
+import { brainMap } from './map.mjs'
 import { run } from './agent.mjs'
 import { noteTools, loadNotes } from './tools.mjs'
 import { ollama } from './ollama.mjs'
@@ -31,9 +32,20 @@ async function main(args) {
   if (!model || model === '--help' || model === '-h') {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
     console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats --score')
+    console.log('Offline: --map note.md more.txt')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
+    return
+  }
+  if (model === '--map') {
+    const files = args.slice(1)
+    const map = brainMap(loadNotes(files), files)
+    console.log(flags.has('--json') ? JSON.stringify(map) : [
+      ...files.map((file, id) => id + ' ' + JSON.stringify(file)),
+      ...map.links.map(({ from, to, words }) => from + ' <-- ' + words.join(', ') + ' --> ' + to),
+      ...(!map.links.length ? ['No shared keywords'] : [])
+    ].join('\n'))
     return
   }
   if (model === '--list') {

@@ -55,3 +55,7 @@ Import `run(task, decide, tools, options)` from `agent.mjs`. A decision function
 ## Forge Score
 
 Run `node forge.mjs --score --demo`. Each tool turn costs 5 points and each failure costs another 15, down to zero. This measures brevity, not answer quality. Use `--json` for the numeric score.
+
+## Brain Map
+
+Run `node forge.mjs --map example.md README.md` offline. Links show up to five shared words per pair, longest first, ignoring short words. Add `--json` before `--map` for nodes and links.

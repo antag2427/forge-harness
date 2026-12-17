@@ -91,3 +91,9 @@ test('Flag unknown long options before loading notes', () => {
 test('score charges for both demo tool turns', () => {
   assert.equal(JSON.parse(invoke('--score', '--json', '--demo').stdout).score, 90)
 })
+
+test('map links notes with shared keywords', () => {
+  const map = JSON.parse(invoke('--json', '--map', sample, sample).stdout)
+  assert.equal(map.links.length, 1)
+  assert.ok(map.links[0].words.length > 0)
+})
