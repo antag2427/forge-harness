@@ -115,3 +115,9 @@ test('sessions replay individual turns and never overwrite', () => {
     rmdirSync(dir)
   }
 })
+
+test('mission reports evidence before completion', () => {
+  const result = invoke('--mission', '--json', '--demo')
+  assert.match(result.stderr, /\[x\] Find evidence  \[ \] Produce answer/)
+  assert.deepEqual(Object.values(JSON.parse(result.stdout).mission), [true, true, true])
+})

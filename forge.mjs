@@ -18,7 +18,7 @@ async function main(args) {
   let record
   let limit = 8
   const flags = new Set()
-  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record'].includes(args[0])) {
+  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--mission'].includes(args[0])) {
     const option = args.shift()
     if (option === '--record') {
       record = args.shift()
@@ -38,7 +38,7 @@ async function main(args) {
   let [model, task, ...paths] = args
   if (!model || model === '--help' || model === '-h') {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
-    console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats --score')
+    console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats --score --mission')
     console.log('Offline: --map note.md more.txt')
     console.log('Sessions: --record FILE before MODEL or --demo, --replay FILE [TURN]')
     console.log('Offline: --list note.md [more.txt ...]')
@@ -95,15 +95,34 @@ async function main(args) {
     task = 'Report the release blocker, owner and next step.'
   }
   const tools = noteTools(loadNotes(paths))
+  const mission = flags.has('--mission')
+  const checklist = { 'Load notes': true, 'Find evidence': false, 'Produce answer': false }
+  function progress() {
+    if (mission && !quiet) console.error(Object.entries(checklist)
+      .map(([step, done]) => (done ? '[x] ' : '[ ] ') + step).join('  '))
+  }
+  progress()
   const started = performance.now()
   const result = await run(task, offline ? demo : ollama(model), tools, {
     limit,
-    log: quiet ? undefined : event => console.error(JSON.stringify(event))
+    log(event) {
+      if (!quiet) console.error(JSON.stringify(event))
+      if (mission && !checklist['Find evidence'] && Array.isArray(event.result)
+        && event.result.length && ['search', 'read'].includes(event.action.tool)) {
+        checklist['Find evidence'] = true
+        progress()
+      }
+    }
   })
   const answer = result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '')
   if (record) writeFileSync(record, JSON.stringify({ history: result.history, answer }),
     { flag: 'wx', mode: 0o600 })
   const output = { answer }
+  if (mission) {
+    checklist['Produce answer'] = true
+    progress()
+    if (flags.has('--json')) output.mission = checklist
+  }
   if (flags.has('--score')) {
     const calls = result.history.length
     const errors = result.history.filter(event => event.result?.error).length

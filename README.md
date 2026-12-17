@@ -63,3 +63,7 @@ Run `node forge.mjs --map example.md README.md` offline. Links show up to five s
 ## Time Machine
 
 Run `node forge.mjs --record session.json --demo` with a new filename. Keep recordings private and outside Git because they contain note excerpts. Use `node forge.mjs --replay session.json` for all steps or append `2` for just turn two. Replay only displays data.
+
+## Mission Mode
+
+Try `node forge.mjs --mission --demo` or `node forge.mjs --mission MODEL "Who owns the blocker?" example.md`. The live checklist tracks loading, a nonempty search or read, and answer delivery. It cannot verify correctness. Use `--quiet --json --mission` for just the final state.
