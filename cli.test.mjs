@@ -75,3 +75,7 @@ test('Support -h for CLI help', () => {
 test('Add a short quiet flag', () => {
   assert.equal(invoke('-q', '--demo').stderr, '')
 })
+
+test('Explain the default turn budget in help', () => {
+  assert.match(invoke('--help').stdout, /default 8/)
+})

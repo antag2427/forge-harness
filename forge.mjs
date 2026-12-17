@@ -30,7 +30,7 @@ async function main(args) {
   let [model, task, ...paths] = args
   if (!model || model === '--help' || model === '-h') {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
-    console.log('Options: -h/--help -q/--quiet --limit N --json --stats')
+    console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
