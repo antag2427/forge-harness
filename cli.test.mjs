@@ -121,3 +121,20 @@ test('mission reports evidence before completion', () => {
   assert.match(result.stderr, /\[x\] Find evidence  \[ \] Produce answer/)
   assert.deepEqual(Object.values(JSON.parse(result.stdout).mission), [true, true, true])
 })
+
+import { investigate } from './detective.mjs'
+import { ollama } from './ollama.mjs'
+
+test('detective requires two notes and sends numbered evidence to Ollama', async () => {
+  assert.match(invoke('--detective', 'model', sample).stderr, /two notes/)
+  const decide = ollama('model', async (_, request) => {
+    const { task } = JSON.parse(JSON.parse(request.body).messages[1].content)
+    assert.match(task, /0:1 Owner A/)
+    assert.match(task, /1:2 Owner B/)
+    return { ok: true, json: async () => ({
+      message: { content: JSON.stringify({ tool: 'finish', answer: 'Conflict [0:1] [1:2]' }) }
+    }) }
+  })
+  const result = await decide({ task: investigate([['Owner A'], ['', 'Owner B']]) })
+  assert.match(result.answer, /Conflict/)
+})

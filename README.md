@@ -67,3 +67,7 @@ Run `node forge.mjs --record session.json --demo` with a new filename. Keep reco
 ## Mission Mode
 
 Try `node forge.mjs --mission --demo` or `node forge.mjs --mission MODEL "Who owns the blocker?" example.md`. The live checklist tracks loading, a nonempty search or read, and answer delivery. It cannot verify correctness. Use `--quiet --json --mission` for just the final state.
+
+## Detective Mode
+
+Try `node forge.mjs --detective MODEL first.md second.md`. Ollama gets a numbered preview of each note and can search or read further. Review both references for each suspected conflict. Limited context can hide discrepancies.

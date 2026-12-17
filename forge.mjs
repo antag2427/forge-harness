@@ -1,5 +1,6 @@
 import { brainMap } from './map.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { investigate } from './detective.mjs'
 import { run } from './agent.mjs'
 import { noteTools, loadNotes } from './tools.mjs'
 import { ollama } from './ollama.mjs'
@@ -41,6 +42,7 @@ async function main(args) {
     console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats --score --mission')
     console.log('Offline: --map note.md more.txt')
     console.log('Sessions: --record FILE before MODEL or --demo, --replay FILE [TURN]')
+    console.log('Compare: --detective MODEL first.md second.md [more.txt ...]')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
@@ -87,6 +89,14 @@ async function main(args) {
     console.log(JSON.stringify(lines))
     return
   }
+  let snapshot
+  if (model === '--detective') {
+    if (!task || task.startsWith('-') || paths.length < 2)
+      throw Error('--detective requires a model and at least two notes')
+    model = task
+    snapshot = loadNotes(paths)
+    task = investigate(snapshot)
+  }
   const offline = model === '--demo'
   if (!offline && model.startsWith('--')) throw Error('Unknown option: ' + model + '. See --help.')
   if (offline) {
@@ -94,7 +104,7 @@ async function main(args) {
     paths = [fileURLToPath(new URL('./example.md', import.meta.url))]
     task = 'Report the release blocker, owner and next step.'
   }
-  const tools = noteTools(loadNotes(paths))
+  const tools = noteTools(snapshot ?? loadNotes(paths))
   const mission = flags.has('--mission')
   const checklist = { 'Load notes': true, 'Find evidence': false, 'Produce answer': false }
   function progress() {
