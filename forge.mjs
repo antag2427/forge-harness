@@ -15,7 +15,7 @@ function demo({ history }) {
 async function main(args) {
   let limit = 8
   const flags = new Set()
-  while (['--limit', '-q', '--quiet', '--json', '--stats'].includes(args[0])) {
+  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score'].includes(args[0])) {
     const option = args.shift()
     if (option !== '--limit') {
       flags.add(option === '-q' ? '--quiet' : option)
@@ -30,7 +30,7 @@ async function main(args) {
   let [model, task, ...paths] = args
   if (!model || model === '--help' || model === '-h') {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
-    console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats')
+    console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats --score')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
@@ -69,6 +69,12 @@ async function main(args) {
   })
   const answer = result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '')
   const output = { answer }
+  if (flags.has('--score')) {
+    const calls = result.history.length
+    const errors = result.history.filter(event => event.result?.error).length
+    output.score = Math.max(0, 100 - 5 * calls - 15 * errors)
+    if (!flags.has('--json')) console.error('Forge Score: ' + output.score + '/100')
+  }
   if (flags.has('--stats')) {
     output.stats = {
       turns: result.history.length + 1,

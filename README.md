@@ -51,3 +51,7 @@ Run `node forge.mjs --read 3 example.md` to preview up to twelve numbered lines 
 ## Extend it
 
 Import `run(task, decide, tools, options)` from `agent.mjs`. A decision function receives the task, turn number and a copy of the event history. Return a tool name with its arguments or `{ tool: "finish", answer: "..." }`. Register new functions in the tools object and describe them in the model prompt. The optional `log` callback receives each tool event and `limit` sets the turn budget.
+
+## Forge Score
+
+Run `node forge.mjs --score --demo`. Each tool turn costs 5 points and each failure costs another 15, down to zero. This measures brevity, not answer quality. Use `--json` for the numeric score.

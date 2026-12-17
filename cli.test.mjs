@@ -87,3 +87,7 @@ test('Report missing offline search terms directly', () => {
 test('Flag unknown long options before loading notes', () => {
   assert.match(invoke('--dmo').stderr, /Unknown option: --dmo/)
 })
+
+test('score charges for both demo tool turns', () => {
+  assert.equal(JSON.parse(invoke('--score', '--json', '--demo').stdout).score, 90)
+})
