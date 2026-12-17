@@ -43,6 +43,7 @@ async function main(args) {
     return
   }
   if (model === '--search') {
+    if (!task?.trim()) throw Error('--search requires a search term')
     const hits = noteTools(loadNotes(paths)).search({ query: task })
     console.log(JSON.stringify(hits))
     return

@@ -79,3 +79,7 @@ test('Add a short quiet flag', () => {
 test('Explain the default turn budget in help', () => {
   assert.match(invoke('--help').stdout, /default 8/)
 })
+
+test('Report missing offline search terms directly', () => {
+  assert.match(invoke('--search').stderr, /search term/)
+})
