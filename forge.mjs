@@ -55,6 +55,7 @@ async function main(args) {
     return
   }
   const offline = model === '--demo'
+  if (!offline && model.startsWith('--')) throw Error('Unknown option: ' + model + '. See --help.')
   if (offline) {
     if (!quiet) console.error('Offline demo • scripted decisions')
     paths = [fileURLToPath(new URL('./example.md', import.meta.url))]

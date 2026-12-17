@@ -83,3 +83,7 @@ test('Explain the default turn budget in help', () => {
 test('Report missing offline search terms directly', () => {
   assert.match(invoke('--search').stderr, /search term/)
 })
+
+test('Flag unknown long options before loading notes', () => {
+  assert.match(invoke('--dmo').stderr, /Unknown option: --dmo/)
+})
