@@ -1,3 +1,4 @@
+import { judge } from './judge.mjs'
 import { brainMap } from './map.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { investigate } from './detective.mjs'
@@ -19,7 +20,7 @@ async function main(args) {
   let record
   let limit = 8
   const flags = new Set()
-  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--mission'].includes(args[0])) {
+  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--judge', '--mission'].includes(args[0])) {
     const option = args.shift()
     if (option === '--record') {
       record = args.shift()
@@ -39,7 +40,7 @@ async function main(args) {
   let [model, task, ...paths] = args
   if (!model || model === '--help' || model === '-h') {
     console.log('node forge.mjs [options] --demo\nnode forge.mjs [options] MODEL "task" note.md [more.txt ...]')
-    console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats --score --mission')
+    console.log('Options: -h/--help -q/--quiet --limit N (default 8) --json --stats --score --mission --judge')
     console.log('Offline: --map note.md more.txt')
     console.log('Sessions: --record FILE before MODEL or --demo, --replay FILE [TURN]')
     console.log('Compare: --detective MODEL first.md second.md [more.txt ...]')
@@ -104,7 +105,9 @@ async function main(args) {
     paths = [fileURLToPath(new URL('./example.md', import.meta.url))]
     task = 'Report the release blocker, owner and next step.'
   }
-  const tools = noteTools(snapshot ?? loadNotes(paths))
+  snapshot ??= loadNotes(paths)
+  const tools = noteTools(snapshot)
+  const decide = offline ? demo : ollama(model)
   const mission = flags.has('--mission')
   const checklist = { 'Load notes': true, 'Find evidence': false, 'Produce answer': false }
   function progress() {
@@ -113,7 +116,7 @@ async function main(args) {
   }
   progress()
   const started = performance.now()
-  const result = await run(task, offline ? demo : ollama(model), tools, {
+  const result = await run(task, decide, tools, {
     limit,
     log(event) {
       if (!quiet) console.error(JSON.stringify(event))
@@ -128,6 +131,12 @@ async function main(args) {
   if (record) writeFileSync(record, JSON.stringify({ history: result.history, answer }),
     { flag: 'wx', mode: 0o600 })
   const output = { answer }
+  if (flags.has('--judge')) {
+    const cited = offline ? answer.replace(/^\[(\d+)\]/gm, '[0:$1]') : answer
+    const report = await judge(cited, snapshot, offline ? null : decide)
+    output.judge = report
+    if (!flags.has('--json')) console.error('Judge ' + JSON.stringify(report))
+  }
   if (mission) {
     checklist['Produce answer'] = true
     progress()

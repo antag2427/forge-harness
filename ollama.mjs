@@ -5,7 +5,7 @@ Return ONE JSON object for the next action. Allowed forms:
 {"tool":"list"}
 {"tool":"search","query":"literal substring"}
 {"tool":"read","id":0,"start":1}
-{"tool":"finish","answer":"answer with note ID and line references"}
+{"tool":"finish","answer":"cite each fact as [id:line], e.g. [0:3]"}
 IDs start at 0. Read returns pairs of line number and text, up to 12 lines at once.
 Search returns the first 10 matches. If evidence is missing, say so. Finish by turn "limit".`
 
@@ -17,13 +17,13 @@ export function ollama(model, request = fetch) {
   const timeout = Number(process.env.FORGE_TIMEOUT_SECONDS ?? 120)
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 3600)
     throw Error('FORGE_TIMEOUT_SECONDS must be an integer from 1 to 3600')
-  return async state => {
+  return async (state, system = rules, schema) => {
     const signal = AbortSignal.timeout(timeout * 1000)
     const data = await request('http://127.0.0.1:11434/api/chat', {
       method: 'POST', redirect: 'error', signal,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model, stream: false, format: {
+        model, stream: false, format: schema ?? {
           type: 'object',
           required: ['tool'],
           properties: {
@@ -37,7 +37,7 @@ export function ollama(model, request = fetch) {
           ...(cpu && { num_gpu: 0, num_thread: 4, num_batch: 64 })
         },
         messages: [
-          { role: 'system', content: rules },
+          { role: 'system', content: system },
           { role: 'user', content: JSON.stringify(state) }
         ]
       })

@@ -144,3 +144,10 @@ test('detective distinguishes complete notes from clipped previews', () => {
   assert.match(investigate([Array(9).fill('A'), ['B']]), /partial previews/)
   assert.match(investigate([['A'.repeat(121)], ['B']]), /partial previews/)
 })
+
+test('offline judge reports citation checks separately from model support', () => {
+  const result = invoke('--quiet', '--json', '--judge', '--demo')
+  const { judge } = JSON.parse(result.stdout)
+  assert.deepEqual(judge.valid, ['[0:3]', '[0:4]', '[0:5]'])
+  assert.equal(judge.verdict, 'CITATIONS_ONLY')
+})

@@ -77,3 +77,15 @@ When every note fits in eight lines of 120 characters each, Detective Mode asks 
 ### Local Ollama tuning
 
 If mixed GPU and CPU execution stalls, put `FORGE_CPU=1` in a file named `.env.forge` alongside `ollama.mjs`. This ignored local setting requests CPU inference with four threads and a batch size of 64 for Forge only. Set the environment variable `FORGE_CPU=0` to restore automatic placement for a run. The environment variable `FORGE_TIMEOUT_SECONDS` sets the per-request timeout from 1 to 3600 seconds (default 120).
+
+## Judge Mode
+
+Run `node forge.mjs --judge --json --detective MODEL first.md second.md` or
+`node forge.mjs --judge MODEL "Who owns the blocker?" example.md`.
+Try `node forge.mjs --judge --demo` for offline citation checks only.
+
+Forge treats square brackets as citations in the form `[noteId:line]`. Note IDs start at zero and lines start at one. Missing, malformed, out-of-range or blank references produce FAIL without a review call. The demo maps its single-file line numbers to note 0 and reports CITATIONS_ONLY.
+
+For valid citations, a separate request to the same local model compares the answer with the unique cited lines. SUPPORTED and UNSUPPORTED are model opinions about those lines. Review errors, insufficient evidence or review inputs over 6,000 serialized characters yield UNCERTAIN. The model can miss errors and cannot check omitted material. Review the sources yourself.
+
+The report appears on stderr or under `judge` in JSON. It leaves the answer, exit status, agent turn budget and Forge Score unchanged. Elapsed time includes review. Recordings contain the original answer and tool history only.
