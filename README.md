@@ -88,4 +88,10 @@ Forge treats square brackets as citations in the form `[noteId:line]`. Note IDs 
 
 For valid citations, a separate request to the same local model compares the answer with the unique cited lines. SUPPORTED and UNSUPPORTED are model opinions about those lines. Review errors, insufficient evidence or review inputs over 6,000 serialized characters yield UNCERTAIN. The model can miss errors and cannot check omitted material. Review the sources yourself.
 
-The report appears on stderr or under `judge` in JSON. It leaves the answer, exit status, agent turn budget and Forge Score unchanged. Elapsed time includes review. Recordings contain the original answer and tool history only.
+The report appears on stderr or under `judge` in JSON. It leaves the exit status, agent turn budget and Forge Score unchanged. Elapsed time includes review. Recordings contain the final answer and tool history only.
+
+### Automatic correction
+
+With a local model, `--judge` retries once after FAIL or UNSUPPORTED. Forge sends the task, rejected answer, feedback and a bounded selection of source lines to the model. Cited and previously retrieved lines take priority. This revision cannot call tools. Forge validates citations again and only replaces the answer after a SUPPORTED review.
+
+The judge report includes `corrected: true` and the initial report on success. Otherwise the original rejected answer remains visible with `corrected: false` and either `retry` or `retryError`. Check the verdict before using the answer. UNCERTAIN reviews and offline demos skip retries. Revision and rechecking can add two model requests outside the agent turn budget.

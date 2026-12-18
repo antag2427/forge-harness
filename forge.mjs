@@ -1,4 +1,4 @@
-import { judge } from './judge.mjs'
+import { judge, correct } from './judge.mjs'
 import { brainMap } from './map.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { investigate } from './detective.mjs'
@@ -128,15 +128,15 @@ async function main(args) {
     }
   })
   const answer = result.answer.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '')
-  if (record) writeFileSync(record, JSON.stringify({ history: result.history, answer }),
-    { flag: 'wx', mode: 0o600 })
-  const output = { answer }
+  let output = { answer }
   if (flags.has('--judge')) {
     const cited = offline ? answer.replace(/^\[(\d+)\]/gm, '[0:$1]') : answer
-    const report = await judge(cited, snapshot, offline ? null : decide)
-    output.judge = report
-    if (!flags.has('--json')) console.error('Judge ' + JSON.stringify(report))
+    if (offline) output.judge = await judge(cited, snapshot)
+    else output = await correct(task, answer, snapshot, decide, result.history)
+    if (!flags.has('--json')) console.error('Judge ' + JSON.stringify(output.judge))
   }
+  if (record) writeFileSync(record, JSON.stringify({ history: result.history, answer: output.answer }),
+    { flag: 'wx', mode: 0o600 })
   if (mission) {
     checklist['Produce answer'] = true
     progress()
@@ -156,7 +156,7 @@ async function main(args) {
     }
     if (!flags.has('--json')) console.error(JSON.stringify(output.stats))
   }
-  console.log(flags.has('--json') ? JSON.stringify(output) : answer)
+  console.log(flags.has('--json') ? JSON.stringify(output) : output.answer)
 }
 
 main(process.argv.slice(2)).catch(error => {
