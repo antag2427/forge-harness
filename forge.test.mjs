@@ -41,3 +41,19 @@ test('Ollama request carries tool observations and recovers from malformed JSON'
   })
   assert.equal((await run('count', decide, tools)).answer, 'two')
 })
+
+test('CPU profile and timeout diagnostics', async t => {
+  const env = {...process.env}
+  t.after(() => { process.env = env })
+  process.env.FORGE_CPU = '1'
+  process.env.FORGE_TIMEOUT_SECONDS = '45'
+  const decide = ollama('test', async (_, request) => {
+    const options = JSON.parse(request.body).options
+    assert.equal(options.num_gpu, 0)
+    assert.equal(options.num_batch, 64)
+    throw new DOMException('timeout', 'TimeoutError')
+  })
+  await assert.rejects(decide({}), /timed out after 45s/)
+  process.env.FORGE_TIMEOUT_SECONDS = '0'
+  assert.throws(() => ollama('test'), /FORGE_TIMEOUT_SECONDS/)
+})

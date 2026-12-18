@@ -71,3 +71,9 @@ Try `node forge.mjs --mission --demo` or `node forge.mjs --mission MODEL "Who ow
 ## Detective Mode
 
 Try `node forge.mjs --detective MODEL first.md second.md`. Ollama gets a numbered preview of each note and can search or read further. Review both references for each suspected conflict. Limited context can hide discrepancies.
+
+When every note fits in eight lines of 120 characters each, Detective Mode asks for an immediate comparison. Longer notes get partial previews and may require additional tool calls.
+
+### Local Ollama tuning
+
+If mixed GPU and CPU execution stalls, put `FORGE_CPU=1` in a file named `.env.forge` alongside `ollama.mjs`. This ignored local setting requests CPU inference with four threads and a batch size of 64 for Forge only. Set the environment variable `FORGE_CPU=0` to restore automatic placement for a run. The environment variable `FORGE_TIMEOUT_SECONDS` sets the per-request timeout from 1 to 3600 seconds (default 120).

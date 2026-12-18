@@ -138,3 +138,9 @@ test('detective requires two notes and sends numbered evidence to Ollama', async
   const result = await decide({ task: investigate([['Owner A'], ['', 'Owner B']]) })
   assert.match(result.answer, /Conflict/)
 })
+
+test('detective distinguishes complete notes from clipped previews', () => {
+  assert.match(investigate([['A'], ['B']]), /shown in full/)
+  assert.match(investigate([Array(9).fill('A'), ['B']]), /partial previews/)
+  assert.match(investigate([['A'.repeat(121)], ['B']]), /partial previews/)
+})
