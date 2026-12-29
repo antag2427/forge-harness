@@ -1,4 +1,5 @@
 import { judge, correct } from './judge.mjs'
+import { workbench, askApproval } from './workbench.mjs'
 import { research } from './research.mjs'
 import { snapshotFolder } from './indexer.mjs'
 import { brainMap } from './map.mjs'
@@ -20,7 +21,7 @@ function demo({ history }) {
 }
 
 async function main(args) {
-  let record, report
+  let record, report, workLimit
   let limit = 8
   const flags = new Set()
   while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--report', '--judge', '--mission'].includes(args[0])) {
@@ -43,6 +44,7 @@ async function main(args) {
     if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))
       throw Error('--limit requires a positive integer')
     limit = Number(value)
+    workLimit = limit
   }
   const quiet = flags.has('--quiet')
   let [model, task, ...paths] = args
@@ -53,12 +55,32 @@ async function main(args) {
     console.log('Sessions: --record FILE before MODEL or --demo, --replay FILE [TURN]')
     console.log('Compare: --detective MODEL first.md second.md [more.txt ...]')
     console.log('Research: [--report NEW.md] [--limit SEARCHES] --research MODEL "question" DIRECTORY')
+    console.log('Workbench: [--limit 1-5] --work MODEL "fix failing tests" DIRECTORY (Docker, default 3 attempts)')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
     return
   }
   if (report && model !== '--research') throw Error('--report requires --research')
+  if (model === '--work') {
+    if (!task || task.startsWith('-') || paths.length !== 2)
+      throw Error('Usage: --work MODEL "task" DIRECTORY')
+    if (record && existsSync(record)) throw Error('File already exists: ' + record)
+    const started = performance.now()
+    const { history, output } = await workbench(paths[0], paths[1], ollama(task), {
+      limit: workLimit,
+      log({ action, result }) {
+        if (!quiet) console.error(action.tool, JSON.stringify(result).slice(0, 400).replace(/[\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ''))
+      },
+      async approve(patch) {
+        if (flags.has('--json') || quiet || !process.stdin.isTTY || !process.stderr.isTTY) return
+        console.error(patch)
+        return askApproval()
+      }
+    })
+    if (output.workbench.status === 'no verified patch') process.exitCode = 1
+    return finish(output, history, record, flags, started)
+  }
   if (model === '--research') {
     if (!task || task.startsWith('-') || paths.length !== 2 || !paths[0].trim())
       throw Error('Usage: --research MODEL "question" DIRECTORY')
