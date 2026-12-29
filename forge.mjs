@@ -1,6 +1,9 @@
 import { judge, correct } from './judge.mjs'
+import { research } from './research.mjs'
+import { snapshotFolder } from './indexer.mjs'
 import { brainMap } from './map.mjs'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { investigate } from './detective.mjs'
 import { run } from './agent.mjs'
 import { noteTools, loadNotes } from './tools.mjs'
@@ -17,11 +20,16 @@ function demo({ history }) {
 }
 
 async function main(args) {
-  let record
+  let record, report
   let limit = 8
   const flags = new Set()
-  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--judge', '--mission'].includes(args[0])) {
+  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--report', '--judge', '--mission'].includes(args[0])) {
     const option = args.shift()
+    if (option === '--report') {
+      report = args.shift()
+      if (!report || report.startsWith('-')) throw Error('--report requires a new file path')
+      continue
+    }
     if (option === '--record') {
       record = args.shift()
       if (!record || record.startsWith('-')) throw Error('--record requires a new file path')
@@ -44,10 +52,46 @@ async function main(args) {
     console.log('Offline: --map note.md more.txt')
     console.log('Sessions: --record FILE before MODEL or --demo, --replay FILE [TURN]')
     console.log('Compare: --detective MODEL first.md second.md [more.txt ...]')
+    console.log('Research: [--report NEW.md] [--limit SEARCHES] --research MODEL "question" DIRECTORY')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
     return
+  }
+  if (report && model !== '--research') throw Error('--report requires --research')
+  if (model === '--research') {
+    if (!task || task.startsWith('-') || paths.length !== 2 || !paths[0].trim())
+      throw Error('Usage: --research MODEL "question" DIRECTORY')
+    if (report && record && resolve(report) === resolve(record)) throw Error('Choose separate report and record paths')
+    for (const path of [report, record]) {
+      if (path && existsSync(path)) throw Error('File already exists: ' + path)
+    }
+    const started = performance.now()
+    const [question, directory] = paths
+    const result = await research(question, snapshotFolder(directory), ollama(task), {
+      limit,
+      log({ turn, action, result }) {
+        if (quiet) return
+        const detail = {
+          index: result.files?.length + ' files',
+          plan: JSON.stringify(result),
+          search: JSON.stringify(action.query) + ' → ' + result.length + ' lines',
+          'cross-check': result.length + ' follow-ups',
+          synthesize: 'checking claims',
+          verify: result.withheld ? 'withheld (' + result.withheld + ')' : result.judge?.verdict
+        }
+        console.error('[' + turn + '] ' + action.tool + ' ' + detail[action.tool])
+      }
+    })
+    const { answer, research: data } = result
+    const output = { answer, research: data }
+    if (report) writeFileSync(report, answer + '\n', { flag: 'wx', mode: 0o600 })
+    if (flags.has('--mission')) {
+      output.mission = { 'Index notes': true, 'Find evidence': !!data.evidence.length,
+        'Verify findings': data.reviews.some(r => r.accepted), 'Produce report': true }
+      if (!quiet && !flags.has('--json')) console.error(JSON.stringify(output.mission))
+    }
+    return finish(output, result.history, record, flags, started)
   }
   if (model === '--replay') {
     if (!task || paths.length > 1) throw Error('Usage: --replay FILE [TURN]')
@@ -135,23 +179,27 @@ async function main(args) {
     else output = await correct(task, answer, snapshot, decide, result.history)
     if (!flags.has('--json')) console.error('Judge ' + JSON.stringify(output.judge))
   }
-  if (record) writeFileSync(record, JSON.stringify({ history: result.history, answer: output.answer }),
-    { flag: 'wx', mode: 0o600 })
   if (mission) {
     checklist['Produce answer'] = true
     progress()
     if (flags.has('--json')) output.mission = checklist
   }
+  finish(output, result.history, record, flags, started)
+}
+
+function finish(output, history, record, flags, started) {
+  if (record) writeFileSync(record, JSON.stringify({ history, answer: output.answer }),
+    { flag: 'wx', mode: 0o600 })
+  const errors = history.filter(event => event.result?.error).length
   if (flags.has('--score')) {
-    const calls = result.history.length
-    const errors = result.history.filter(event => event.result?.error).length
+    const calls = history.length
     output.score = Math.max(0, 100 - 5 * calls - 15 * errors)
     if (!flags.has('--json')) console.error('Forge Score: ' + output.score + '/100')
   }
   if (flags.has('--stats')) {
     output.stats = {
-      turns: result.history.length + 1,
-      errors: result.history.filter(event => event.result?.error).length,
+      turns: history.length + 1,
+      errors,
       elapsedMs: Math.round(performance.now() - started)
     }
     if (!flags.has('--json')) console.error(JSON.stringify(output.stats))
