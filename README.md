@@ -2,7 +2,9 @@
 
 Forge is a local Node.js CLI for investigating documents and repairing failing JavaScript tests. **Research Mode** follows leads across a folder and cites the lines behind each finding. **Workbench** proposes small code changes, runs tests in Docker, and shows you the diff before writing anything to your project.
 
-[Quick start](#quick-start) · [Research Mode](#research-mode) · [Workbench](#workbench) · [Command reference](#command-reference) · [Testing](#testing)
+**Guardian** compares your working tree with Git, checks whether the tests catch small logic changes, and generates regression cases for Workbench.
+
+[Quick start](#quick-start) · [Research Mode](#research-mode) · [Guardian](#guardian) · [Workbench](#workbench) · [Command reference](#command-reference) · [Testing](#testing)
 
 | What you want to do | Command | Requirements |
 | --- | --- | --- |
@@ -10,10 +12,11 @@ Forge is a local Node.js CLI for investigating documents and repairing failing J
 | Ask about specific files or compare two accounts | `MODEL "question" FILE...`, `--detective` | Node.js and Ollama |
 | Investigate a directory and save a report | `--research MODEL "question" DIRECTORY` | Node.js and Ollama |
 | Diagnose failing tests and review a patch | `--work MODEL "task" DIRECTORY` | Node.js, Ollama, and local Docker |
+| Check regressions and test quality | `--regression`, `--mutate`, `--guardian` | Node.js, Acorn, Git, Docker. Ollama for generated cases and fixes |
 
 ## Quick start
 
-No npm install is required. The offline demo uses a scripted policy and the same search and read tools as the standard agent.
+The offline demo needs only Node.js. It uses a scripted policy and the same search and read tools as the standard agent. Run `npm ci` for Guardian or the complete test suite.
 
 ```sh
 git clone https://github.com/antag2427/forge-harness.git
@@ -64,6 +67,47 @@ A good report preserves the disagreement. Open the references below to check the
 **Scope.** Research indexes up to 100 UTF-8 `.md` or `.txt` files of up to 64 KiB each, with at most 10,000 directory entries and 30,000 nonempty lines. It skips links, dot-prefixed entries, and common dependency and build directories. Working memory holds up to 24 excerpts of 350 characters each for one run. A report can miss relevant material. Check the originals before acting on it.
 
 Choose new paths for `--report` and `--record` outside the input directory. Forge refuses to overwrite either file. Omit both options to print the report without saving it.
+
+## Guardian
+
+Start with a small JavaScript project that uses named `node:test` cases and the [Workbench project limits](#workbench). Run these commands from the Forge directory. Replace `../project` with the project path and `MODEL` with an installed Ollama model. Start a local Docker engine using Linux containers.
+
+```sh
+npm ci
+docker pull node:22-alpine
+node forge.mjs --regression ../project
+node forge.mjs --limit 4 --mutate ../project
+node forge.mjs --functions 1 --guardian MODEL ../project
+```
+
+The first two checks run without an LLM. The last command adds model-generated tests. Guardian previews changes by default.
+
+| Command | What it does |
+| --- | --- |
+| `--regression DIRECTORY` | Run the current tests against the working tree and Git reference. Add a model before the directory to generate cases too. |
+| `--mutate DIRECTORY` | Change one arithmetic, comparison, logical operator or Boolean at a time in Docker. |
+| `--generate-tests MODEL DIRECTORY` | Propose JSON inputs and expected results for short exported functions and run them as Node tests. |
+| `--reproduce MODEL "bug description" DIRECTORY` | Prioritize functions related to the report and repeat the cases three times. |
+| `--guardian MODEL DIRECTORY` | Combine impact analysis, comparison, mutation testing, case generation and reproduction. Recheck surviving mutations with passing cases. |
+
+**Git and impact analysis.** Guardian reads Git blobs without checking out files. The default reference is `HEAD`. Use `--base HEAD~1` or a commit ID to compare against another revision. The net changes include staged, unstaged, deleted and new eligible files. Acorn identifies functions and follows local imports to affected files and tests. Dynamic dependencies can be missed. The full suite still runs. Outside a Git repository, Guardian can generate cases and run mutations, but cannot confirm a regression.
+
+**Reading the results.** A killed mutation made a test fail. A survivor may reveal a missing assertion or a behaviorally equivalent change. The score is killed divided by killed plus survived. Inconclusive trials such as timeouts are excluded. A failing baseline pauses mutation and case generation. A case must fail consistently in three runs and pass on the Git reference to qualify as a regression. A behavior change can be intentional, so check the expected values before approving repairs.
+
+### Small-model workflow
+
+```sh
+node forge.mjs --functions 1 --limit 4 --record check.json --guardian MODEL ../project
+node forge.mjs --functions 1 --limit 4 --reuse check.json --fix --save-tests --guardian MODEL ../project
+node forge.mjs --mutate ../project
+```
+
+- Forge sends one function per request, up to 1,400 characters and three cases each. It examines two exported functions by default. Set `--functions` to 1–3. The default mutation budget is six sites. Set `--limit` to 1–20.
+- Use deterministic functions with JSON inputs and outputs. Forge constructs test code from validated data. `--reuse` reuses matching test proposals from a trusted recording. Test results and approvals are always checked again.
+- `--fix` hands confirmed regressions to Workbench for up to three repair attempts. Inspect the diff and type `APPLY` to change source files. Quiet and JSON runs never apply source edits.
+- `--save-tests` explicitly writes passing cases to a new `forge-guardian.test.mjs` or numbered alternative, including in quiet or JSON mode. Run `--mutate` again after a repair to measure the new suite. Use `--json` to inspect `guardian.impact`, `guardian.cases`, `guardian.mutations` and `guardian.repair`.
+
+**Example from a local Qwen 4B run.** A pricing function added a discount instead of subtracting it. The original test used a zero discount and missed the bug. Two of three generated cases exposed it, including a price of 100 with a discount of 25 that returned 125 instead of 75. After the approved repair, all four tests passed and the suite caught the single mutation it had missed.
 
 ## Workbench
 
@@ -184,9 +228,10 @@ After `FAIL` or `UNSUPPORTED`, the standard agent can revise once without callin
 
 ## Testing
 
-The default suite uses scripted model responses and requires only Node.js.
+The default suite uses scripted model responses. Install Git and the pinned Acorn parser first.
 
 ```sh
+npm ci
 node --test
 ```
 
@@ -203,7 +248,7 @@ $env:FORGE_TEST_DOCKER = '1'
 node --test
 ```
 
-The integration test exercises a disposable project, including file-write and subprocess restrictions, repair, approval, and a fresh test run. To check a real model, try the Atlas and cart examples above.
+The Docker integration tests use disposable projects to check sandbox restrictions, Git regression detection, generated cases, repair, approval and mutation rescoring. To check a real model, try the Atlas and cart examples above.
 
 ## Extending Forge
 

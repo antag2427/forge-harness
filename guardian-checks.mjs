@@ -30,7 +30,8 @@ export async function reproduce(project, first, run) {
     repeats.push(rows)
   }
   return first.map(row => {
-    const matches = repeats.filter(rows => rows.some(r => r.id === row.id && r.status === row.status)).length
+    const matches = repeats.filter(rows => rows.some(r => r.id === row.id && r.status === row.status &&
+      (r.status === 'pass' || r.error?.split('\n    at ')[0] === row.error?.split('\n    at ')[0]))).length
     return { id: row.id, file: row.file, name: row.name, status: row.status, matches }
   })
 }

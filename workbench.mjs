@@ -35,11 +35,17 @@ export async function askApproval() {
 }
 
 export async function workbench(task, directory, model, {
-  limit = 3, run = dockerTests, log = () => {}, approve = async () => false
+  limit = 3, run = dockerTests, log = () => {}, approve = async () => false,
+  snapshot, regressionTest, regressionEvidence
 } = {}) {
   if (!task?.trim() || task.length > 500 || !Number.isInteger(limit) || limit < 1 || limit > 5)
     throw Error('Workbench expects a task up to 500 characters and --limit 1–5 (default 3)')
-  const original = loadProject(directory)
+  const source = snapshot ?? loadProject(directory)
+  if (regressionTest && source.files.has(regressionTest.file)) throw Error('Regression test path already exists')
+  const original = regressionTest ? {
+    ...source, tests: [...source.tests, regressionTest.file],
+    files: new Map(source.files).set(regressionTest.file, regressionTest.text)
+  } : source
   const history = [], attempts = []
   function event(tool, result) {
     const step = { turn: history.length + 1, action: { tool }, result }
@@ -116,8 +122,10 @@ export async function workbench(task, directory, model, {
     event('verified', counts(verification))
     const edits = [...attempts.filter(a => a.outcome === 'Improved checkpoint'), record]
       .map(({ edit }) => ({ file: edit.file, OLD: edit.find, NEW: edit.replacement }))
-    const verdict = await model({ task, edits, failures: failed(baseline).slice(0, 2).map(f => context(original, f)),
-      tests: counts(verification) }, review, schema({ approved: { type: 'boolean' }, reason: string }))
+    const evidence = regressionEvidence ? { regressionEvidence } :
+      { failures: failed(baseline).slice(0, 2).map(f => context(original, f)) }
+    const verdict = await model({ task, edits, ...evidence, tests: counts(verification) },
+      review, schema({ approved: { type: 'boolean' }, reason: string }))
     if (verdict?.approved !== true || typeof verdict.reason !== 'string' || !verdict.reason.trim()) {
       record.outcome = 'Review rejected'
       record.feedback = String(verdict?.reason || 'Invalid review').slice(0, 220)
@@ -128,7 +136,7 @@ export async function workbench(task, directory, model, {
     record.outcome = 'Verified'
     event('review', { reason: verdict.reason })
     const decision = await approve(patch)
-    if (decision === true) applyVerified(original, candidate)
+    if (decision === true) applyVerified(source, candidate)
     const status = decision === true ? 'applied' : decision === false ? 'rejected' : 'ready for review'
     event('decision', { status })
     return finish(status, patch)

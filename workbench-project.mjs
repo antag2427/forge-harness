@@ -133,10 +133,14 @@ export function diff(original, candidate) {
   return output.join('')
 }
 
-export function applyVerified(original, candidate) {
+export function assertUnchanged(original) {
   const current = loadProject(original.root)
   if (current.files.size !== original.files.size || [...original.files].some(([f, t]) => current.files.get(f) !== t))
     throw Error('Project changed during review. Run Workbench again.')
+}
+
+export function applyVerified(original, candidate) {
+  assertUnchanged(original)
   const written = []
   try {
     for (const file of changes(original, candidate)) {

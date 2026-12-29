@@ -21,11 +21,22 @@ function demo({ history }) {
 }
 
 async function main(args) {
-  let record, report, workLimit, base
+  let record, report, workLimit, base, maxFunctions, reuse
   let limit = 8
   const flags = new Set()
-  while (['--limit', '--base', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--report', '--judge', '--mission'].includes(args[0])) {
+  while (['--limit', '--base', '--functions', '--save-tests', '--reuse', '--fix', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--report', '--judge', '--mission'].includes(args[0])) {
     const option = args.shift()
+    if (option === '--reuse') {
+      const path = args.shift()
+      if (!path || path.startsWith('-')) throw Error('--reuse requires a Guardian recording')
+      reuse = JSON.parse(readFileSync(path, 'utf8')).history
+      if (!Array.isArray(reuse)) throw Error('Invalid recording')
+      continue
+    }
+    if (option === '--functions') {
+      maxFunctions = Number(args.shift())
+      continue
+    }
     if (option === '--base') {
       base = args.shift()
       if (!base || base.startsWith('-')) throw Error('--base requires a Git revision')
@@ -62,13 +73,20 @@ async function main(args) {
     console.log('Research: [--report NEW.md] [--limit SEARCHES] --research MODEL "question" DIRECTORY')
     console.log('Workbench: [--limit 1-5] --work MODEL "fix failing tests" DIRECTORY (Docker, default 3 attempts)')
     console.log('Guardian: [--base REV] [--limit 1-20] --mutate DIRECTORY or --regression DIRECTORY')
+    console.log('Guardian: [--functions 1-3] [--reuse FILE] [--fix] [--save-tests] --guardian MODEL DIRECTORY')
+    console.log('Cases: --generate-tests MODEL DIRECTORY or --reproduce MODEL "bug description" DIRECTORY')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
     return
   }
   if (report && model !== '--research') throw Error('--report requires --research')
-  if (['--mutate', '--regression'].includes(model)) {
+  async function approve(patch) {
+    if (flags.has('--json') || quiet || !process.stdin.isTTY || !process.stderr.isTTY) return
+    console.error(patch)
+    return askApproval()
+  }
+  if (['--guardian', '--mutate', '--regression', '--generate-tests', '--reproduce'].includes(model)) {
     if (record && existsSync(record)) throw Error('File already exists: ' + record)
     const started = performance.now()
     const { guardian, parseGuardian } = await import('./guardian.mjs').catch(error => {
@@ -76,7 +94,10 @@ async function main(args) {
         throw Error('Guardian requires Acorn. Run npm ci in the Forge directory.')
       throw error
     })
-    const result = await guardian({ ...parseGuardian(model, args.slice(1)), base, limit: workLimit,
+    const options = parseGuardian(model, args.slice(1))
+    const result = await guardian({ ...options, base, limit: workLimit, maxFunctions, approve, reuse,
+      model: options.modelName ? ollama(options.modelName) : undefined,
+      fix: flags.has('--fix'), saveTests: flags.has('--save-tests'),
       log(tool, data) {
         if (!quiet) console.error(tool, JSON.stringify(data).slice(0, 300).replace(/[\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ''))
       }
@@ -84,7 +105,8 @@ async function main(args) {
     if (result.failed) process.exitCode = 1
     return finish(result.output, result.history, record, flags, started)
   }
-  if (base) throw Error('--base requires a Guardian command')
+  if (base || reuse || maxFunctions !== undefined || flags.has('--fix') || flags.has('--save-tests'))
+    throw Error('--base, --reuse, --functions, --fix and --save-tests require a Guardian command')
   if (model === '--work') {
     if (!task || task.startsWith('-') || paths.length !== 2)
       throw Error('Usage: --work MODEL "task" DIRECTORY')
@@ -95,11 +117,7 @@ async function main(args) {
       log({ action, result }) {
         if (!quiet) console.error(action.tool, JSON.stringify(result).slice(0, 400).replace(/[\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ''))
       },
-      async approve(patch) {
-        if (flags.has('--json') || quiet || !process.stdin.isTTY || !process.stderr.isTTY) return
-        console.error(patch)
-        return askApproval()
-      }
+      approve
     })
     if (output.workbench.status === 'no verified patch') process.exitCode = 1
     return finish(output, history, record, flags, started)
