@@ -1,8 +1,8 @@
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve, posix } from 'node:path'
 
-const ignored = new Set(['node_modules', 'dist', 'build', 'coverage', 'vendor', 'venv'])
-const isTest = file => /(^|\/)(test|tests|__tests__)(\/|\.|$)|(^|[./-])(test|spec)\.[cm]?js$/i.test(file)
+export const ignored = new Set(['node_modules', 'dist', 'build', 'coverage', 'vendor', 'venv'])
+export const isTest = file => /(^|\/)(test|tests|__tests__)(\/|\.|$)|(^|[./-])(test|spec)\.[cm]?js$/i.test(file)
 
 export function loadProject(directory) {
   const root = resolve(directory)

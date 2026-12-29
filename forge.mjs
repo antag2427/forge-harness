@@ -21,11 +21,16 @@ function demo({ history }) {
 }
 
 async function main(args) {
-  let record, report, workLimit
+  let record, report, workLimit, base
   let limit = 8
   const flags = new Set()
-  while (['--limit', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--report', '--judge', '--mission'].includes(args[0])) {
+  while (['--limit', '--base', '-q', '--quiet', '--json', '--stats', '--score', '--record', '--report', '--judge', '--mission'].includes(args[0])) {
     const option = args.shift()
+    if (option === '--base') {
+      base = args.shift()
+      if (!base || base.startsWith('-')) throw Error('--base requires a Git revision')
+      continue
+    }
     if (option === '--report') {
       report = args.shift()
       if (!report || report.startsWith('-')) throw Error('--report requires a new file path')
@@ -56,12 +61,30 @@ async function main(args) {
     console.log('Compare: --detective MODEL first.md second.md [more.txt ...]')
     console.log('Research: [--report NEW.md] [--limit SEARCHES] --research MODEL "question" DIRECTORY')
     console.log('Workbench: [--limit 1-5] --work MODEL "fix failing tests" DIRECTORY (Docker, default 3 attempts)')
+    console.log('Guardian: [--base REV] [--limit 1-20] --mutate DIRECTORY or --regression DIRECTORY')
     console.log('Offline: --list note.md [more.txt ...]')
     console.log('Offline: --search "text" note.md [more.txt ...]')
     console.log('Offline: --read START_LINE note.md')
     return
   }
   if (report && model !== '--research') throw Error('--report requires --research')
+  if (['--mutate', '--regression'].includes(model)) {
+    if (record && existsSync(record)) throw Error('File already exists: ' + record)
+    const started = performance.now()
+    const { guardian, parseGuardian } = await import('./guardian.mjs').catch(error => {
+      if (error.code === 'ERR_MODULE_NOT_FOUND' && error.message.includes('acorn'))
+        throw Error('Guardian requires Acorn. Run npm ci in the Forge directory.')
+      throw error
+    })
+    const result = await guardian({ ...parseGuardian(model, args.slice(1)), base, limit: workLimit,
+      log(tool, data) {
+        if (!quiet) console.error(tool, JSON.stringify(data).slice(0, 300).replace(/[\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ''))
+      }
+    })
+    if (result.failed) process.exitCode = 1
+    return finish(result.output, result.history, record, flags, started)
+  }
+  if (base) throw Error('--base requires a Guardian command')
   if (model === '--work') {
     if (!task || task.startsWith('-') || paths.length !== 2)
       throw Error('Usage: --work MODEL "task" DIRECTORY')
